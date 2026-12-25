@@ -58,8 +58,8 @@ export default function AdNRequest() {
   }, [user, navigate]);
 
   // Derived options based on selections
-  const availableModels = newItemMode 
-    ? [] 
+  const availableModels = newItemMode
+    ? []
     : formOptions.itemModelsMap[itemName] || formOptions.models || [];
 
   const handleItemNameChange = (val) => {
@@ -172,11 +172,11 @@ export default function AdNRequest() {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 py-6 sm:px-6 bg-slate-900/60 backdrop-blur-sm">
       <div className="relative w-full max-w-2xl transform rounded-xl bg-white dark:bg-slate-900 text-left shadow-2xl transition-all flex flex-col max-h-[90vh] border border-slate-200 dark:border-slate-800">
-        
+
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">Add New Inventory Item</h2>
-          <button 
+          <button
             onClick={() => navigate('/html/Ad-inventory.html')}
             className="flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-500 dark:hover:bg-slate-800 transition-colors"
           >
@@ -187,7 +187,7 @@ export default function AdNRequest() {
         {/* Modal Content */}
         <div className="flex-1 overflow-y-auto p-6 scrollbar-hide">
           <form className="grid grid-cols-1 md:grid-cols-2 gap-6" onSubmit={handleSubmit}>
-            
+
             {/* Item Name Input */}
             <div className="md:col-span-2">
               <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
@@ -195,7 +195,7 @@ export default function AdNRequest() {
               </label>
               <div className="flex gap-2">
                 {!newItemMode ? (
-                  <select 
+                  <select
                     value={itemName}
                     onChange={(e) => handleItemNameChange(e.target.value)}
                     className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 shadow-sm outline-none"
@@ -206,16 +206,16 @@ export default function AdNRequest() {
                     ))}
                   </select>
                 ) : (
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     value={newItemName}
                     onChange={(e) => setNewItemName(e.target.value)}
                     placeholder="e.g. Laptop"
                     className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 placeholder:text-slate-400 shadow-sm outline-none animate-slide-in"
                   />
                 )}
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => {
                     setNewItemMode(!newItemMode);
                     setItemName('');
@@ -233,11 +233,11 @@ export default function AdNRequest() {
             {/* Model Input */}
             <div className="md:col-span-2">
               <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                Brand - SKU Model <span class="text-red-500">*</span>
+                Brand - SKU Model <span className="text-red-500">*</span>
               </label>
               <div className="flex gap-2">
                 {!newModelMode ? (
-                  <select 
+                  <select
                     value={itemModel}
                     onChange={(e) => setItemModel(e.target.value)}
                     className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 shadow-sm outline-none"
@@ -248,16 +248,16 @@ export default function AdNRequest() {
                     ))}
                   </select>
                 ) : (
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     value={newItemModel}
                     onChange={(e) => setNewItemModel(e.target.value)}
                     placeholder="e.g. Dell Latitude 7490"
                     className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 placeholder:text-slate-400 shadow-sm outline-none animate-slide-in"
                   />
                 )}
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => {
                     setNewModelMode(!newModelMode);
                     setItemModel('');
@@ -275,11 +275,11 @@ export default function AdNRequest() {
             {/* Supplier Input */}
             <div className="md:col-span-2">
               <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                Supplier Name <span class="text-red-500">*</span>
+                Supplier Name <span className="text-red-500">*</span>
               </label>
               <div className="flex gap-2">
                 {!newSupplierMode ? (
-                  <select 
+                  <select
                     value={itemSupplier}
                     onChange={(e) => handleSupplierChange(e.target.value)}
                     className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 shadow-sm outline-none"
@@ -290,16 +290,16 @@ export default function AdNRequest() {
                     ))}
                   </select>
                 ) : (
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     value={newItemSupplier}
                     onChange={(e) => setNewItemSupplier(e.target.value)}
                     placeholder="e.g. Dell India"
                     className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 placeholder:text-slate-400 shadow-sm outline-none animate-slide-in"
                   />
                 )}
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={toggleNewSupplier}
                   className="px-4 py-2.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm font-medium hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors flex items-center justify-center"
                 >
@@ -314,12 +314,12 @@ export default function AdNRequest() {
             <div>
               <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
                 Supplier Phone
-                <input 
+                <input
                   type="number"
                   value={supplierPhone}
                   onChange={(e) => setSupplierPhone(e.target.value)}
                   className="w-full mt-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 placeholder:text-slate-400 shadow-sm outline-none"
-                  placeholder="e.g. 9876543210" 
+                  placeholder="e.g. 9876543210"
                 />
               </label>
             </div>
@@ -328,12 +328,12 @@ export default function AdNRequest() {
             <div>
               <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
                 GST Number
-                <input 
+                <input
                   type="text"
                   value={gstNumber}
                   onChange={(e) => setGstNumber(e.target.value)}
                   className="w-full mt-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 placeholder:text-slate-400 shadow-sm outline-none"
-                  placeholder="e.g. 22AAAAA0000A1Z5" 
+                  placeholder="e.g. 22AAAAA0000A1Z5"
                 />
               </label>
             </div>
@@ -341,10 +341,10 @@ export default function AdNRequest() {
             {/* Seller ID */}
             <div>
               <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                Seller ID <span class="text-red-500">*</span>
+                Seller ID <span className="text-red-500">*</span>
               </label>
               {!newSupplierMode ? (
-                <select 
+                <select
                   value={sellerId}
                   onChange={(e) => setSellerId(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 shadow-sm outline-none"
@@ -356,12 +356,12 @@ export default function AdNRequest() {
                 </select>
               ) : (
                 <>
-                  <input 
-                    type="text" 
-                    value={sellerId} 
+                  <input
+                    type="text"
+                    value={sellerId}
                     readOnly
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-3 py-2.5 text-sm shadow-sm cursor-not-allowed outline-none"
-                    placeholder="Auto-generated" 
+                    placeholder="Auto-generated"
                   />
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Seller ID will be auto-generated for new supplier
@@ -373,15 +373,15 @@ export default function AdNRequest() {
             {/* Quantity */}
             <div>
               <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                Quantity <span class="text-red-500">*</span>
-                <input 
-                  type="number" 
+                Quantity <span className="text-red-500">*</span>
+                <input
+                  type="number"
                   min="1"
                   value={quantity}
                   onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
                   className="w-full mt-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 placeholder:text-slate-400 shadow-sm outline-none"
-                  placeholder="e.g. 10" 
-                  required 
+                  placeholder="e.g. 10"
+                  required
                 />
               </label>
             </div>
@@ -390,25 +390,25 @@ export default function AdNRequest() {
             <div>
               <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
                 Arrival Date
-                <input 
+                <input
                   type="date"
                   value={arrivalDate}
                   onChange={(e) => setArrivalDate(e.target.value)}
-                  className="w-full mt-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 shadow-sm outline-none" 
+                  className="w-full mt-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 shadow-sm outline-none"
                 />
               </label>
             </div>
 
             {/* Submit & Cancel Buttons */}
             <div className="md:col-span-2 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/30 -mx-6 -mb-6 p-6 rounded-b-xl mt-4">
-              <button 
+              <button
                 type="button"
                 onClick={() => navigate('/html/Ad-inventory.html')}
                 className="px-5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-transparent text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-sm"
               >
                 Cancel
               </button>
-              <button 
+              <button
                 type="submit"
                 className="px-5 py-2.5 rounded-lg bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 transition-colors shadow-sm flex items-center gap-2"
               >

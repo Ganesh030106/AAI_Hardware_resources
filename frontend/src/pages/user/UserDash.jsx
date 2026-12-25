@@ -209,9 +209,9 @@ export default function UserDash() {
               <thead className="bg-background-light dark:bg-slate-700 text-xs uppercase font-bold text-text-main-light dark:text-text-main-dark">
                 <tr>
                   <th className="px-6 py-4">Request ID</th>
-                  <th class="px-6 py-4">Asset Name (Asset_ID)</th>
-                  <th class="px-6 py-4">Quantity</th>
-                  <th class="px-6 py-4">Status</th>
+                  <th className="px-6 py-4">Asset Name (Asset_ID)</th>
+                  <th className="px-6 py-4">Quantity</th>
+                  <th className="px-6 py-4">Status</th>
                 </tr>
               </thead>
               <tbody className="border-border-light dark:border-slate-700 divide-y divide-gray-100 dark:divide-gray-800">

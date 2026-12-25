@@ -34,7 +34,7 @@ npm run install-backend
 #### Backend Configuration
 Create a `.env` file in the `backend/` directory:
 ```env
-MONGO_URI="mongodb://127.0.0.1:27017/assert_IQ"
+MONGO_URI="mongodb://127.0.0.1:27017/database_name"
 PORT="3000"
 ```
 
@@ -42,7 +42,7 @@ PORT="3000"
 Create a `.env` file in the `frontend/` directory:
 ```env
 # The local development API base (blank defaults to Vite's local dev proxy)
-VITE_API_BASE_URL=
+VITE_API_BASE_URL= BACKEND_URL
 ```
 
 ---
@@ -69,6 +69,3 @@ The frontend application will be available at `http://localhost:5173`. Vite's de
 
 ---
 
-## Deployment
-
-To deploy this application to production with a **strictly isolated backend** on **Render** and a **static frontend** on **Vercel**, refer to the step-by-step instructions in the [DEPLOYMENT.md](DEPLOYMENT.md) guide in the root directory.

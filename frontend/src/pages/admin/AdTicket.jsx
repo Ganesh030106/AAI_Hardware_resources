@@ -215,7 +215,7 @@ export default function AdTicket() {
             <p className="text-[#4c669a] text-base font-medium dark:text-[#94a3b8]">Manage the New Hardware request status</p>
           </div>
           <div>
-            <Link 
+            <Link
               to="/html/Ad-issue.html"
               className="animated-btn inline-block px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-lg shadow-sm shadow-blue-600/30 transition-all"
             >
@@ -247,7 +247,7 @@ export default function AdTicket() {
             <label className="text-xs font-bold text-[#4c669a] dark:text-white uppercase">Search</label>
             <div className="relative group">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#4c669a] material-symbols-outlined text-[20px]">search</span>
-              <input 
+              <input
                 type="text"
                 value={search}
                 onChange={(e) => {
@@ -255,14 +255,14 @@ export default function AdTicket() {
                   setCurrentPage(1);
                 }}
                 className="w-full pl-10 pr-4 py-2.5 bg-background-light dark:bg-gray-900 border border-[#cfd7e7] dark:border-gray-700 rounded-lg text-sm text-[#0d121b] dark:text-white focus:ring-2 focus:ring-blue-600 outline-none"
-                placeholder="Search by Ticket ID, Employee Name or Asset Name" 
+                placeholder="Search by Ticket ID, Employee Name or Asset Name"
               />
             </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-bold text-[#4c669a] dark:text-white uppercase">Department</label>
-            <select 
+            <select
               value={selectedDept}
               onChange={(e) => {
                 setSelectedDept(e.target.value);
@@ -283,7 +283,7 @@ export default function AdTicket() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1000px]">
               <thead>
-                <tr class="bg-gray-50 dark:bg-gray-900 border-b border-[#cfd7e7] dark:border-gray-700">
+                <tr className="bg-gray-50 dark:bg-gray-900 border-b border-[#cfd7e7] dark:border-gray-700">
                   <th className="px-6 py-4 text-left text-xs font-bold text-[#4c669a] dark:text-white uppercase w-[100px]">Request ID</th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-[#4c669a] dark:text-white uppercase w-[150px]">Asset</th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-[#4c669a] dark:text-white uppercase w-[120px]">Employee</th>
@@ -340,14 +340,14 @@ export default function AdTicket() {
               Total: <span className="font-bold text-[#0d121b] dark:text-white">{totalItems}</span>
             </p>
             <div className="flex gap-2">
-              <button 
+              <button
                 onClick={() => changePage(-1)}
                 disabled={currentPage <= 1}
                 className="px-4 py-2 text-sm font-bold bg-white border border-[#cfd7e7] rounded-lg disabled:opacity-50 dark:bg-gray-800 dark:border-gray-700 text-gray-900 dark:text-white"
               >
                 Prev
               </button>
-              <button 
+              <button
                 onClick={() => changePage(1)}
                 disabled={currentPage >= Math.ceil(totalItems / limit)}
                 className="px-4 py-2 text-sm font-bold bg-white border border-[#cfd7e7] rounded-lg disabled:opacity-50 dark:bg-gray-800 dark:border-gray-700 text-gray-900 dark:text-white"

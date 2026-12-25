@@ -72,9 +72,7 @@ app.listen(PORT, () => {
   console.log(`🚀 Server is running on port: ${PORT}`);
 
   if (process.env.NODE_ENV !== 'production') {
-    console.log(`Admin   → http://localhost:${PORT}/html/AdminLogin.html`);
-    console.log(`User    → http://localhost:${PORT}/html/UserLogin.html`);
-    console.log(`Super   → http://localhost:${PORT}/html/SuperAdminLogin.html`);
+    console.log(`BACKEND URL   → http://localhost:${PORT}`);
   } else {
     console.log('🌐 App is live on Render');
   }
