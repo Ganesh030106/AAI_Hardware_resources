@@ -19,8 +19,11 @@ export default function UserDash() {
 
     const fetchDashboardData = async () => {
       try {
-        // A. Load Stats (Cards)
-        const statsRes = await fetch(`/api/user/dashboard/stats?emp_id=${user.emp_id}`);
+        const [statsRes, activityRes] = await Promise.all([
+          fetch(`/api/user/dashboard/stats?emp_id=${user.emp_id}`),
+          fetch(`/api/user/dashboard/activity?emp_id=${user.emp_id}`)
+        ]);
+
         if (statsRes.ok) {
           const statsData = await statsRes.json();
           setStats({
@@ -30,8 +33,6 @@ export default function UserDash() {
           });
         }
 
-        // B. Load Recent Activity (Table)
-        const activityRes = await fetch(`/api/user/dashboard/activity?emp_id=${user.emp_id}`);
         if (activityRes.ok) {
           const activityData = await activityRes.json();
           setActivities(activityData);

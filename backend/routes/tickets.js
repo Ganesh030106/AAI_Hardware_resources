@@ -93,29 +93,37 @@ router.get("/", async (req, res) => {
             }
         }
 
-        // Count total matching documents
-        const total = await HardwareRequest.countDocuments(filter);
+        // Count total matching documents and fetch paginated tickets in parallel
+        const [total, tickets] = await Promise.all([
+            HardwareRequest.countDocuments(filter),
+            HardwareRequest.find(filter)
+                .sort({ order_date: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean()
+        ]);
 
-        // Fetch tickets with pagination
-        const tickets = await HardwareRequest.find(filter)
-            .sort({ order_date: -1 })
-            .skip(skip)
-            .limit(limit);
+        // Batch-fetch hardware names and user info
+        const assetIds = [...new Set(tickets.map(t => t.asset_id).filter(Boolean))];
+        const empIds = [...new Set(tickets.map(t => t.emp_id).filter(Boolean))];
 
-        // Enrich tickets with hardware names and user info
-        const enrichedTickets = await Promise.all(
-            tickets.map(async (ticket) => {
-                const hardware = await Hardware.findOne({ asset_id: ticket.asset_id });
-                const user = await User.findOne({ emp_id: ticket.emp_id });
-                
-                return {
-                    ...ticket.toObject(),
-                    asset_name: hardware ? hardware.name : "Unknown Asset",
-                    emp_name: user ? user.name : "Unknown User",
-                    emp_dept: user ? user.dept : "Unknown Dept"
-                };
-            })
-        );
+        const [hardwares, users] = await Promise.all([
+            assetIds.length ? Hardware.find({ asset_id: { $in: assetIds } }).select("asset_id name").lean() : [],
+            empIds.length ? User.find({ emp_id: { $in: empIds } }).select("emp_id name dept").lean() : []
+        ]);
+
+        const hardwareMap = Object.fromEntries(hardwares.map(h => [h.asset_id, h.name]));
+        const userMap = Object.fromEntries(users.map(u => [u.emp_id, u]));
+
+        const enrichedTickets = tickets.map((ticket) => {
+            const user = userMap[ticket.emp_id];
+            return {
+                ...ticket,
+                asset_name: hardwareMap[ticket.asset_id] || "Unknown Asset",
+                emp_name: user ? user.name : "Unknown User",
+                emp_dept: user ? user.dept : "Unknown Dept"
+            };
+        });
 
         res.json({
             tickets: enrichedTickets,
@@ -219,23 +227,26 @@ router.get("/user/:emp_id", async (req, res) => {
             return res.status(400).json({ message: "emp_id is required" });
         }
 
-        const user = await User.findOne({ emp_id: empId }).lean();
-        const requests = await HardwareRequest.find({ emp_id: empId }).sort({ order_date: -1 }).lean();
+        const [user, requests] = await Promise.all([
+            User.findOne({ emp_id: empId }).select("dept").lean(),
+            HardwareRequest.find({ emp_id: empId }).sort({ order_date: -1 }).lean()
+        ]);
 
-        const enriched = await Promise.all(
-            requests.map(async (r) => {
-                const hardware = await Hardware.findOne({ asset_id: r.asset_id }).lean();
-                return {
-                    request_id: r.request_id || String(r._id),
-                    asset_id: r.asset_id,
-                    asset_name: hardware ? hardware.name : "Unknown Asset",
-                    department: user ? user.dept : "General",
-                    priority: "Normal",
-                    order_date: r.order_date,
-                    status: normalizeStatus(r.status)
-                };
-            })
-        );
+        const assetIds = [...new Set(requests.map(r => r.asset_id).filter(Boolean))];
+        const hardwares = assetIds.length
+            ? await Hardware.find({ asset_id: { $in: assetIds } }).select("asset_id name").lean()
+            : [];
+        const hardwareMap = Object.fromEntries(hardwares.map(h => [h.asset_id, h.name]));
+
+        const enriched = requests.map((r) => ({
+            request_id: r.request_id || String(r._id),
+            asset_id: r.asset_id,
+            asset_name: hardwareMap[r.asset_id] || "Unknown Asset",
+            department: user ? user.dept : "General",
+            priority: "Normal",
+            order_date: r.order_date,
+            status: normalizeStatus(r.status)
+        }));
 
         res.json(enriched);
     } catch (err) {

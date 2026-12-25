@@ -31,11 +31,11 @@ router.get("/stats", async (req, res) => {
 			return res.status(400).json({ message: "emp_id query parameter is required" });
 		}
 
-		const requests = await HardwareRequest.find({ emp_id: empId }).lean();
-
-		const total = requests.length;
-		const completed = requests.filter((r) => /^(completed|allocated)$/i.test(r.status || "")).length;
-		const rejected = requests.filter((r) => /^(rejected)$/i.test(r.status || "")).length;
+		const [total, completed, rejected] = await Promise.all([
+			HardwareRequest.countDocuments({ emp_id: empId }),
+			HardwareRequest.countDocuments({ emp_id: empId, status: { $regex: /^(completed|allocated)$/i } }),
+			HardwareRequest.countDocuments({ emp_id: empId, status: { $regex: /^rejected$/i } })
+		]);
 
 		res.json({
 			total,
@@ -65,20 +65,20 @@ router.get("/activity", async (req, res) => {
 			.limit(5)
 			.lean();
 
-		const activity = await Promise.all(
-			requests.map(async (reqDoc) => {
-				const hardware = await Hardware.findOne({ asset_id: reqDoc.asset_id }).lean();
+		const assetIds = [...new Set(requests.map((r) => r.asset_id).filter(Boolean))];
+		const hardwares = assetIds.length
+			? await Hardware.find({ asset_id: { $in: assetIds } }).select("asset_id name").lean()
+			: [];
+		const hardwareMap = Object.fromEntries(hardwares.map((h) => [h.asset_id, h.name]));
 
-				   return {
-					   request_id: reqDoc.request_id || reqDoc._id,
-					   asset_id: reqDoc.asset_id,
-					   asset_name: hardware ? hardware.name : "Unknown",
-					   quantity: reqDoc.quantity || 1,
-					   status: normalizeStatus(reqDoc.status),
-					   order_date: reqDoc.order_date || new Date()
-				   };
-			})
-		);
+		const activity = requests.map((reqDoc) => ({
+			request_id: reqDoc.request_id || reqDoc._id,
+			asset_id: reqDoc.asset_id,
+			asset_name: hardwareMap[reqDoc.asset_id] || "Unknown",
+			quantity: reqDoc.quantity || 1,
+			status: normalizeStatus(reqDoc.status),
+			order_date: reqDoc.order_date || new Date()
+		}));
 
 		res.json(activity);
 	} catch (err) {

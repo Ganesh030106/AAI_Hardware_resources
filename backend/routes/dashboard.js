@@ -13,43 +13,46 @@ const User = require("../model/users");
 // ==========================================
 router.get("/stats", async (req, res) => {
     try {
-        // 1. Basic Counters
-        const totalRequests = await HardwareRequest.countDocuments();
-        const pendingRequests = await HardwareRequest.countDocuments({ status: { $regex: /^pending$/i } });
-        const rejectedRequests = await HardwareRequest.countDocuments({ status: { $regex: /^rejected$/i } });
-        const allocatedRequests = await HardwareRequest.countDocuments({ status: { $regex: /^allocated$/i } });
-
-        // 2. Recent Activity (Last 5)
-        const recentRequests = await HardwareRequest.find().sort({ order_date: -1 }).limit(5);
-
-        // 3. Chart Data: Top 5 Requested Assets
-        const topAssetsRaw = await HardwareRequest.aggregate([
-            { $group: { _id: "$asset_id", count: { $sum: 1 } } },
-            { $sort: { count: -1 } },
-            { $limit: 5 }
-        ]);
-
-        // 4. Chart Data: Status Distribution
-        // Group by status (case insensitive normalized)
-        const statusDistribution = await HardwareRequest.aggregate([
-            {
-                $group: {
-                    _id: { $toLower: "$status" },
-                    count: { $sum: 1 }
+        // 1-4. Run independent counters, recent activity, and aggregations in parallel
+        const [
+            totalRequests,
+            pendingRequests,
+            rejectedRequests,
+            allocatedRequests,
+            recentRequests,
+            topAssetsRaw,
+            statusDistribution
+        ] = await Promise.all([
+            HardwareRequest.countDocuments(),
+            HardwareRequest.countDocuments({ status: { $regex: /^pending$/i } }),
+            HardwareRequest.countDocuments({ status: { $regex: /^rejected$/i } }),
+            HardwareRequest.countDocuments({ status: { $regex: /^allocated$/i } }),
+            HardwareRequest.find().sort({ order_date: -1 }).limit(5).lean(),
+            HardwareRequest.aggregate([
+                { $group: { _id: "$asset_id", count: { $sum: 1 } } },
+                { $sort: { count: -1 } },
+                { $limit: 5 }
+            ]),
+            HardwareRequest.aggregate([
+                {
+                    $group: {
+                        _id: { $toLower: "$status" },
+                        count: { $sum: 1 }
+                    }
                 }
-            }
+            ])
         ]);
 
         // --- Data Enrichment (Join Names) ---
         
         // Collect IDs for lookup
-        const empIds = recentRequests.map(r => r.emp_id);
-        const assetIds = [...recentRequests.map(r => r.asset_id), ...topAssetsRaw.map(t => t._id)];
+        const empIds = [...new Set(recentRequests.map(r => r.emp_id).filter(Boolean))];
+        const assetIds = [...new Set([...recentRequests.map(r => r.asset_id), ...topAssetsRaw.map(t => t._id)].filter(Boolean))];
 
         // Parallel DB Fetch
         const [users, hardwares] = await Promise.all([
-            User.find({ emp_id: { $in: empIds } }),
-            Hardware.find({ asset_id: { $in: assetIds } })
+            empIds.length ? User.find({ emp_id: { $in: empIds } }).select("emp_id name").lean() : [],
+            assetIds.length ? Hardware.find({ asset_id: { $in: assetIds } }).select("asset_id name model").lean() : []
         ]);
 
         // Create Lookup Maps
@@ -63,7 +66,7 @@ router.get("/stats", async (req, res) => {
 
         // Enrich Recent Requests
         const enrichedRequests = recentRequests.map(req => ({
-            ...req.toObject(),
+            ...req,
             asset_name: hardwareMap[req.asset_id] || req.asset_id,
             employee_name: userMap[req.emp_id] || req.emp_id
         }));

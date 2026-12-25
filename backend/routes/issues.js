@@ -86,39 +86,46 @@ router.get("/", async (req, res) => {
 			}
 		}
 
-		// Fetch issues with pagination
-		const issues = await IssueRequest.find(filter)
-			.sort({ created_at: -1 })
-			.skip(skip)
-			.limit(limit);
+		// Fetch issues with pagination and total count in parallel
+		const [issues, total] = await Promise.all([
+			IssueRequest.find(filter)
+				.sort({ created_at: -1 })
+				.skip(skip)
+				.limit(limit)
+				.lean(),
+			IssueRequest.countDocuments(filter)
+		]);
 
-		// Enrich with employee name, department, asset name, and hardware issue details
-		const enrichedIssues = await Promise.all(
-			issues.map(async (issue) => {
-				const user = await User.findOne({ emp_id: issue.emp_id });
-				const hardware = await Hardware.findOne({ asset_id: issue.asset_id });
-				const hwIssue = await HardwareIssue.findOne({ issue: issue.issue, category: issue.category });
+		// Batch-fetch employee and hardware details
+		const empIds = [...new Set(issues.map((i) => i.emp_id).filter(Boolean))];
+		const assetIds = [...new Set(issues.map((i) => i.asset_id).filter(Boolean))];
 
-				return {
-					_id: issue._id,
-					emp_id: issue.emp_id,
-					emp_name: user ? user.name : "Unknown",
-					emp_dept: user ? user.dept : "Unknown",
-					asset_id: issue.asset_id,
-					asset_name: hardware ? hardware.name : "Unknown",
-					category: issue.category,
-					issue: issue.issue,
-					priority: issue.priority,
-					technician_status: issue.technician_status,
-					description: issue.description,
-					created_at: issue.created_at,
-					aianalysis: issue.aianalysis || null
-				};
-			})
-		);
+		const [users, hardwares] = await Promise.all([
+			empIds.length ? User.find({ emp_id: { $in: empIds } }).select("emp_id name dept").lean() : [],
+			assetIds.length ? Hardware.find({ asset_id: { $in: assetIds } }).select("asset_id name").lean() : []
+		]);
 
-		// Get total count for pagination
-		const total = await IssueRequest.countDocuments(filter);
+		const userMap = Object.fromEntries(users.map((u) => [u.emp_id, u]));
+		const hardwareMap = Object.fromEntries(hardwares.map((h) => [h.asset_id, h.name]));
+
+		const enrichedIssues = issues.map((issue) => {
+			const user = userMap[issue.emp_id];
+			return {
+				_id: issue._id,
+				emp_id: issue.emp_id,
+				emp_name: user ? user.name : "Unknown",
+				emp_dept: user ? user.dept : "Unknown",
+				asset_id: issue.asset_id,
+				asset_name: hardwareMap[issue.asset_id] || "Unknown",
+				category: issue.category,
+				issue: issue.issue,
+				priority: issue.priority,
+				technician_status: issue.technician_status,
+				description: issue.description,
+				created_at: issue.created_at,
+				aianalysis: issue.aianalysis || null
+			};
+		});
 
 		res.json({
 			issues: enrichedIssues,
@@ -246,29 +253,37 @@ router.get("/technician/issues", async (req, res) => {
 			return res.status(400).json({ message: "tech_id query parameter is required" });
 		}
 
-		const issues = await IssueRequest.find({ assigned_to: tech_id }).sort({ created_at: -1 });
+		const issues = await IssueRequest.find({ assigned_to: tech_id }).sort({ created_at: -1 }).lean();
 
-		const enrichedIssues = await Promise.all(
-			issues.map(async (issue) => {
-				const user = await User.findOne({ emp_id: issue.emp_id });
-				const hardware = await Hardware.findOne({ asset_id: issue.asset_id });
-				return {
-					_id: issue._id,
-					emp_id: issue.emp_id,
-					emp_name: user ? user.name : "Unknown",
-					emp_dept: user ? user.dept : "Unknown",
-					asset_id: issue.asset_id,
-					asset_name: hardware ? hardware.name : "Unknown",
-					category: issue.category,
-					issue: issue.issue,
-					priority: issue.priority,
-					technician_status: issue.technician_status,
-					description: issue.description,
-					created_at: issue.created_at,
-					aianalysis: issue.aianalysis || null
-				};
-			})
-		);
+		const empIds = [...new Set(issues.map((i) => i.emp_id).filter(Boolean))];
+		const assetIds = [...new Set(issues.map((i) => i.asset_id).filter(Boolean))];
+
+		const [users, hardwares] = await Promise.all([
+			empIds.length ? User.find({ emp_id: { $in: empIds } }).select("emp_id name dept").lean() : [],
+			assetIds.length ? Hardware.find({ asset_id: { $in: assetIds } }).select("asset_id name").lean() : []
+		]);
+
+		const userMap = Object.fromEntries(users.map((u) => [u.emp_id, u]));
+		const hardwareMap = Object.fromEntries(hardwares.map((h) => [h.asset_id, h.name]));
+
+		const enrichedIssues = issues.map((issue) => {
+			const user = userMap[issue.emp_id];
+			return {
+				_id: issue._id,
+				emp_id: issue.emp_id,
+				emp_name: user ? user.name : "Unknown",
+				emp_dept: user ? user.dept : "Unknown",
+				asset_id: issue.asset_id,
+				asset_name: hardwareMap[issue.asset_id] || "Unknown",
+				category: issue.category,
+				issue: issue.issue,
+				priority: issue.priority,
+				technician_status: issue.technician_status,
+				description: issue.description,
+				created_at: issue.created_at,
+				aianalysis: issue.aianalysis || null
+			};
+		});
 
 		res.json(enrichedIssues);
 	} catch (err) {
@@ -512,33 +527,46 @@ router.get("/technician/attendance/history", async (req, res) => {
 router.get("/admin/live-ops", async (req, res) => {
 	try {
 		const todayStr = new Date().toISOString().split('T')[0];
-		const technicians = await User.find({ role: "Technician" }).select("-password").lean();
+		const technicians = await User.find({ role: "Technician" }).select("emp_id name username dept").lean();
+		const techIds = technicians.map((t) => t.emp_id).filter(Boolean);
 
-		const liveOpsData = await Promise.all(
-			technicians.map(async (tech) => {
-				const attendance = await Attendance.findOne({ emp_id: tech.emp_id, date: todayStr });
-				const activeCount = await IssueRequest.countDocuments({
-					assigned_to: tech.emp_id,
-					technician_status: { $in: ["assigned", "In Progress"] }
-				});
-				const resolvedCount = await IssueRequest.countDocuments({
-					assigned_to: tech.emp_id,
-					technician_status: "Resolved"
-				});
+		const [attendances, issueCounts] = await Promise.all([
+			techIds.length ? Attendance.find({ emp_id: { $in: techIds }, date: todayStr }).lean() : [],
+			techIds.length
+				? IssueRequest.aggregate([
+					{ $match: { assigned_to: { $in: techIds }, technician_status: { $in: ["assigned", "In Progress", "Resolved"] } } },
+					{ $group: { _id: { emp_id: "$assigned_to", status: "$technician_status" }, count: { $sum: 1 } } }
+				])
+				: []
+		]);
 
-				return {
-					emp_id: tech.emp_id,
-					name: tech.name,
-					username: tech.username,
-					dept: tech.dept || "N/A",
-					isPresent: attendance ? attendance.status === "Present" : false,
-					check_in_at: attendance ? attendance.check_in_at : "",
-					check_out_at: attendance ? attendance.check_out_at : "",
-					activeCount,
-					resolvedCount
-				};
-			})
-		);
+		const attendanceMap = Object.fromEntries(attendances.map((a) => [a.emp_id, a]));
+		const countsMap = {};
+		for (const row of issueCounts) {
+			const empId = row._id.emp_id;
+			if (!countsMap[empId]) countsMap[empId] = { activeCount: 0, resolvedCount: 0 };
+			if (row._id.status === "Resolved") {
+				countsMap[empId].resolvedCount += row.count;
+			} else {
+				countsMap[empId].activeCount += row.count;
+			}
+		}
+
+		const liveOpsData = technicians.map((tech) => {
+			const attendance = attendanceMap[tech.emp_id];
+			const counts = countsMap[tech.emp_id] || { activeCount: 0, resolvedCount: 0 };
+			return {
+				emp_id: tech.emp_id,
+				name: tech.name,
+				username: tech.username,
+				dept: tech.dept || "N/A",
+				isPresent: attendance ? attendance.status === "Present" : false,
+				check_in_at: attendance ? attendance.check_in_at : "",
+				check_out_at: attendance ? attendance.check_out_at : "",
+				activeCount: counts.activeCount,
+				resolvedCount: counts.resolvedCount
+			};
+		});
 
 		res.json(liveOpsData);
 	} catch (err) {
