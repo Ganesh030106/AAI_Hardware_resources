@@ -1,6 +1,6 @@
 # AssertIQ Hardware Resources Management System
 
-**AssertIQ** is a full-stack hardware and IT resource management platform for organizations. It features an Express-based Node.js REST API backend and a modern React Vite frontend styled with Tailwind CSS. It supports user/administrator authentication, hardware requests and issues tracking, inventory management, PDF export, and dashboard analytics.
+**AssertIQ** is a full-stack hardware and IT resource management platform for organizations. It features an Express-based Node.js REST API backend and a modern React Vite frontend styled with Tailwind CSS. It supports user/administrator authentication, hardware requests and issues tracking, inventory management, PDF export and dashboard analytics.
 
 ---
 
