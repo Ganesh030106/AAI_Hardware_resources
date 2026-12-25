@@ -1,4 +1,5 @@
 const express = require('express');
+const bcrypt = require('bcrypt');
 const router = express.Router();
 const User = require('../model/users'); // Import your schema
 
@@ -8,13 +9,13 @@ router.post('/superadminlogin', async (req, res) => {
         const { username, password } = req.body;
 
         // 1. Find user
-        const user = await User.findOne({ username });
+        const user = await User.findOne({ username }).select('_id username password role').lean();
         if (!user) {
             return res.status(401).json({ message: "Invalid Credentials" });
         }
 
         // 2. Check Password
-        const isMatch = await user.comparePassword(password);
+        const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
             return res.status(401).json({ message: "Invalid Credentials" });
         }
@@ -51,14 +52,14 @@ router.post('/user-login', async (req, res) => {
 
     try {
         // 1. Check if the user exists
-        const user = await User.findOne({ username: username });
+        const user = await User.findOne({ username: username }).select('name role emp_id username dept password').lean();
 
         if (!user) {
             console.log("User Login failed: User not found");
             return res.status(404).json({ success: false, message: "User not found" });
         }
 
-        const isMatch = await user.comparePassword(password);
+        const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
             return res.status(401).json({ success: false, message: "Invalid password" });
         }
@@ -96,7 +97,7 @@ router.post('/login', async (req, res) => {
 
     try {
         // 1. Check if the user exists
-        const user = await User.findOne({ username: username });
+        const user = await User.findOne({ username: username }).select('emp_id name role username password').lean();
 
         console.log("Attempting login for user:", username);
         console.log("User found:", user ? "Yes" : "No");
@@ -106,7 +107,7 @@ router.post('/login', async (req, res) => {
             return res.status(404).json({ success: false, message: "User not found" });
         }
 
-        const isMatch = await user.comparePassword(password);
+        const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
             return res.status(401).json({ success: false, message: "Invalid password" });
         }

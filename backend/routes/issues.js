@@ -83,39 +83,46 @@ router.get("/", async (req, res) => {
 			}
 		}
 
-		// Fetch issues with pagination
-		const issues = await IssueRequest.find(filter)
-			.sort({ created_at: -1 })
-			.skip(skip)
-			.limit(limit);
+		// Fetch issues with pagination and total count in parallel
+		const [issues, total] = await Promise.all([
+			IssueRequest.find(filter)
+				.sort({ created_at: -1 })
+				.skip(skip)
+				.limit(limit)
+				.lean(),
+			IssueRequest.countDocuments(filter)
+		]);
 
-		// Enrich with employee name, department, asset name, and hardware issue details
-		const enrichedIssues = await Promise.all(
-			issues.map(async (issue) => {
-				const user = await User.findOne({ emp_id: issue.emp_id });
-				const hardware = await Hardware.findOne({ asset_id: issue.asset_id });
-				const hwIssue = await HardwareIssue.findOne({ issue: issue.issue, category: issue.category });
+		// Batch-fetch employee and hardware details
+		const empIds = [...new Set(issues.map((i) => i.emp_id).filter(Boolean))];
+		const assetIds = [...new Set(issues.map((i) => i.asset_id).filter(Boolean))];
 
-				return {
-					_id: issue._id,
-					emp_id: issue.emp_id,
-					emp_name: user ? user.name : "Unknown",
-					emp_dept: user ? user.dept : "Unknown",
-					asset_id: issue.asset_id,
-					asset_name: hardware ? hardware.name : "Unknown",
-					category: issue.category,
-					issue: issue.issue,
-					priority: issue.priority,
-					technician_status: issue.technician_status,
-					description: issue.description,
-					created_at: issue.created_at,
-					aianalysis: issue.aianalysis || null
-				};
-			})
-		);
+		const [users, hardwares] = await Promise.all([
+			empIds.length ? User.find({ emp_id: { $in: empIds } }).select("emp_id name dept").lean() : [],
+			assetIds.length ? Hardware.find({ asset_id: { $in: assetIds } }).select("asset_id name").lean() : []
+		]);
 
-		// Get total count for pagination
-		const total = await IssueRequest.countDocuments(filter);
+		const userMap = Object.fromEntries(users.map((u) => [u.emp_id, u]));
+		const hardwareMap = Object.fromEntries(hardwares.map((h) => [h.asset_id, h.name]));
+
+		const enrichedIssues = issues.map((issue) => {
+			const user = userMap[issue.emp_id];
+			return {
+				_id: issue._id,
+				emp_id: issue.emp_id,
+				emp_name: user ? user.name : "Unknown",
+				emp_dept: user ? user.dept : "Unknown",
+				asset_id: issue.asset_id,
+				asset_name: hardwareMap[issue.asset_id] || "Unknown",
+				category: issue.category,
+				issue: issue.issue,
+				priority: issue.priority,
+				technician_status: issue.technician_status,
+				description: issue.description,
+				created_at: issue.created_at,
+				aianalysis: issue.aianalysis || null
+			};
+		});
 
 		res.json({
 			issues: enrichedIssues,

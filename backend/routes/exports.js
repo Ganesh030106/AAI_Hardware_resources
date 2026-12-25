@@ -29,27 +29,34 @@ router.get("/data", async (req, res) => {
 		}
 
 		// Fetch hardware requests
-		const requests = await HardwareRequest.find(filter).sort({ order_date: -1 });
+		const requests = await HardwareRequest.find(filter).sort({ order_date: -1 }).lean();
 
-		// Enrich data with hardware names and user info
-		const exportData = await Promise.all(
-			requests.map(async (req) => {
-				const hardware = await Hardware.findOne({ asset_id: req.asset_id });
-				const user = await User.findOne({ emp_id: req.emp_id });
+		// Batch-fetch hardware names and user info
+		const assetIds = [...new Set(requests.map((r) => r.asset_id).filter(Boolean))];
+		const empIds = [...new Set(requests.map((r) => r.emp_id).filter(Boolean))];
 
-				return {
-					request_id: req.request_id || "N/A",
-					emp_id: req.emp_id || "N/A",
-					emp_name: user ? user.name : "N/A",
-					emp_dept: user ? user.dept : "N/A",
-					asset_id: req.asset_id || "N/A",
-					asset_name: hardware ? hardware.name : "N/A",
-					quantity: req.quantity || 1,
-					status: req.status || "N/A",
-					order_date: req.order_date ? new Date(req.order_date).toLocaleDateString() : "N/A"
-				};
-			})
-		);
+		const [hardwares, users] = await Promise.all([
+			assetIds.length ? Hardware.find({ asset_id: { $in: assetIds } }).select("asset_id name").lean() : [],
+			empIds.length ? User.find({ emp_id: { $in: empIds } }).select("emp_id name dept").lean() : []
+		]);
+
+		const hardwareMap = Object.fromEntries(hardwares.map((h) => [h.asset_id, h.name]));
+		const userMap = Object.fromEntries(users.map((u) => [u.emp_id, u]));
+
+		const exportData = requests.map((req) => {
+			const user = userMap[req.emp_id];
+			return {
+				request_id: req.request_id || "N/A",
+				emp_id: req.emp_id || "N/A",
+				emp_name: user ? user.name : "N/A",
+				emp_dept: user ? user.dept : "N/A",
+				asset_id: req.asset_id || "N/A",
+				asset_name: hardwareMap[req.asset_id] || "N/A",
+				quantity: req.quantity || 1,
+				status: req.status || "N/A",
+				order_date: req.order_date ? new Date(req.order_date).toLocaleDateString() : "N/A"
+			};
+		});
 
 		res.status(200).json({
 			success: true,

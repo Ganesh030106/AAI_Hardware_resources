@@ -45,19 +45,22 @@ async function loadUserDashboard() {
     if (!user || !user.emp_id) return;
 
     try {
-        // A. Load Stats (Cards)
-        const statsRes = await fetch(`${API_BASE}/api/user/dashboard/stats?emp_id=${user.emp_id}`);
-        const stats = await statsRes.json();
+        // Load Stats & Recent Activity in parallel
+        const [statsRes, activityRes] = await Promise.all([
+            fetch(`${API_BASE}/api/user/dashboard/stats?emp_id=${user.emp_id}`),
+            fetch(`${API_BASE}/api/user/dashboard/activity?emp_id=${user.emp_id}`)
+        ]);
+
+        const [stats, activities] = await Promise.all([
+            statsRes.json(),
+            activityRes.json()
+        ]);
 
         if (statsRes.ok) {
             document.getElementById('total-tickets-count').innerText = stats.total || 0;
             document.getElementById('rejected-tickets-count').innerText = stats.rejected || 0;
             document.getElementById('completed-tickets-count').innerText = stats.completed || 0;
         }
-
-        // B. Load Recent Activity (Table)
-        const activityRes = await fetch(`${API_BASE}/api/user/dashboard/activity?emp_id=${user.emp_id}`);
-        const activities = await activityRes.json();
 
         const tableBody = document.getElementById('activity-table-body');
         tableBody.innerHTML = ""; // Clear loading row

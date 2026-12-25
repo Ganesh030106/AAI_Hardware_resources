@@ -8,7 +8,6 @@ const router = express.Router();
 const IssueRequest = require("../model/IssueRequest");
 const Hardware = require("../model/hardware");
 const User = require("../model/users");
-const Technician = require("../model/users"); // Assume technicians are also in users collection
 
 // ==========================================
 //      GET USER'S ISSUE REQUESTS
@@ -21,46 +20,49 @@ router.get("/user/:emp_id", async (req, res) => {
             return res.status(400).json({ message: "emp_id is required" });
         }
 
-        // Fetch user info for department
-        const user = await User.findOne({ emp_id: empId }).lean();
+        // Fetch user info and issue requests in parallel
+        const [user, requests] = await Promise.all([
+            User.findOne({ emp_id: empId }).select("dept").lean(),
+            IssueRequest.find({ emp_id: empId }).sort({ created_at: -1 }).lean()
+        ]);
 
-        // Fetch all issue requests for this user
-        const requests = await IssueRequest.find({ emp_id: empId })
-            .sort({ created_at: -1 })
-            .lean();
+        // Batch-fetch hardware and assigned technician names
+        const assetIds = [...new Set(requests.map((r) => r.asset_id).filter(Boolean))];
+        const techIds = [...new Set(
+            requests
+                .filter((r) => r.technician_status === "assigned" && r.technician_id)
+                .map((r) => r.technician_id)
+        )];
 
-        // Enrich with hardware name and technician name
-        const enriched = await Promise.all(
-            requests.map(async (req) => {
-                const hardware = await Hardware.findOne({ asset_id: req.asset_id }).lean();
+        const [hardwares, techs] = await Promise.all([
+            assetIds.length ? Hardware.find({ asset_id: { $in: assetIds } }).select("asset_id name").lean() : [],
+            techIds.length ? User.find({ emp_id: { $in: techIds } }).select("emp_id name").lean() : []
+        ]);
 
-                // Determine technician name based on status
-                let technicianName = "Unassigned";
-                if (req.technician_status === "assigned") {
-                    if (req.technician_id) {
-                        const tech = await User.findOne({ emp_id}).lean();
-                        technicianName = tech ? tech.name : "Assigned";
-                    } else {
-                        technicianName = "Assigned";
-                    }
-                }
+        const hardwareMap = Object.fromEntries(hardwares.map((h) => [h.asset_id, h.name]));
+        const techMap = Object.fromEntries(techs.map((t) => [t.emp_id, t.name]));
 
-                return {
-                    request_id: req._id || String(req._id),
-                    emp_id: req.emp_id,
-                    asset_id: req.asset_id,
-                    asset_name: hardware ? hardware.name : "Unknown Asset",
-                    category: req.category || "General",
-                    issue: req.issue || "No issue description",
-                    priority: req.priority || "Pending",
-                    description: req.description || "",
-                    created_at: req.created_at || new Date(),
-                    technician_status: req.technician_status || "Unassigned",
-                    technician_name: technicianName,
-                    department: user ? user.dept : "General"
-                };
-            })
-        );
+        const enriched = requests.map((req) => {
+            let technicianName = "Unassigned";
+            if (req.technician_status === "assigned") {
+                technicianName = req.technician_id ? (techMap[req.technician_id] || "Assigned") : "Assigned";
+            }
+
+            return {
+                request_id: req._id || String(req._id),
+                emp_id: req.emp_id,
+                asset_id: req.asset_id,
+                asset_name: hardwareMap[req.asset_id] || "Unknown Asset",
+                category: req.category || "General",
+                issue: req.issue || "No issue description",
+                priority: req.priority || "Pending",
+                description: req.description || "",
+                created_at: req.created_at || new Date(),
+                technician_status: req.technician_status || "Unassigned",
+                technician_name: technicianName,
+                department: user ? user.dept : "General"
+            };
+        });
 
         res.json(enriched);
     } catch (err) {
@@ -77,39 +79,48 @@ router.get("/", async (req, res) => {
     try {
         const requests = await IssueRequest.find().sort({ created_at: -1 }).lean();
 
-        // Enrich with hardware and user details
-        const enriched = await Promise.all(
-            requests.map(async (req) => {
-                const hardware = await Hardware.findOne({ asset_id: req.asset_id }).lean();
-                const requester = await User.findOne({ emp_id: req.emp_id }).lean();
+        // Batch-fetch hardware, requesters, and technicians
+        const assetIds = [...new Set(requests.map((r) => r.asset_id).filter(Boolean))];
+        const empIds = new Set(requests.map((r) => r.emp_id).filter(Boolean));
+        requests.forEach((r) => {
+            if (r.technician_status === "assigned" && r.technician_id) {
+                empIds.add(r.technician_id);
+            }
+        });
+        const allUserIds = [...empIds];
 
-                let technicianName = "Unassigned";
-                if (req.technician_status === "assigned") {
-                    if (req.technician_id) {
-                        const tech = await User.findOne({ emp_id: req.technician_id }).lean();
-                        technicianName = tech ? tech.name : "Assigned";
-                    } else {
-                        technicianName = "Assigned";
-                    }
-                }
+        const [hardwares, users] = await Promise.all([
+            assetIds.length ? Hardware.find({ asset_id: { $in: assetIds } }).select("asset_id name").lean() : [],
+            allUserIds.length ? User.find({ emp_id: { $in: allUserIds } }).select("emp_id name dept").lean() : []
+        ]);
 
-                return {
-                    request_id: req._id || String(req._id),
-                    emp_id: req.emp_id,
-                    emp_name: requester ? requester.name : "Unknown User",
-                    asset_id: req.asset_id,
-                    asset_name: hardware ? hardware.name : "Unknown Asset",
-                    category: req.category || "General",
-                    issue: req.issue || "No issue description",
-                    priority: req.priority || "Pending",
-                    description: req.description || "",
-                    created_at: req.created_at || new Date(),
-                    technician_status: req.technician_status || "Unassigned",
-                    technician_name: technicianName,
-                    department: requester ? requester.dept : "General"
-                };
-            })
-        );
+        const hardwareMap = Object.fromEntries(hardwares.map((h) => [h.asset_id, h.name]));
+        const userMap = Object.fromEntries(users.map((u) => [u.emp_id, u]));
+
+        const enriched = requests.map((req) => {
+            const requester = userMap[req.emp_id];
+            let technicianName = "Unassigned";
+            if (req.technician_status === "assigned") {
+                const tech = req.technician_id ? userMap[req.technician_id] : null;
+                technicianName = req.technician_id ? (tech ? tech.name : "Assigned") : "Assigned";
+            }
+
+            return {
+                request_id: req._id || String(req._id),
+                emp_id: req.emp_id,
+                emp_name: requester ? requester.name : "Unknown User",
+                asset_id: req.asset_id,
+                asset_name: hardwareMap[req.asset_id] || "Unknown Asset",
+                category: req.category || "General",
+                issue: req.issue || "No issue description",
+                priority: req.priority || "Pending",
+                description: req.description || "",
+                created_at: req.created_at || new Date(),
+                technician_status: req.technician_status || "Unassigned",
+                technician_name: technicianName,
+                department: requester ? requester.dept : "General"
+            };
+        });
 
         res.json(enriched);
     } catch (err) {

@@ -88,50 +88,71 @@ router.get("/", async (req, res) => {
 		// Group by name+model to avoid duplicates
 		const groupedItems = new Map();
 
+		const assetKeyById = {};
 		for (const item of hardwareItems) {
 			const key = `${item.name}|||${item.model}`;
+			assetKeyById[item.asset_id] = key;
 			if (!groupedItems.has(key)) {
 				groupedItems.set(key, item);
 			}
 		}
 
-		// Enrich with stock (purchased - allocated) and vendor (latest purchase seller)
-		const enriched = await Promise.all(
-			Array.from(groupedItems.values()).map(async (item) => {
-				// Total purchased
-				const purchasesAgg = await Purchase.aggregate([
-					{ $match: { asset_name: item.name, model_name: item.model } },
-					{ $group: { _id: null, totalQty: { $sum: "$quantity" } } }
-				]);
-				const totalPurchased = purchasesAgg.length ? purchasesAgg[0].totalQty : 0;
+		// Batch-aggregate purchases, allocations, and vendors in 3 flat queries
+		const [purchaseStats, allocationStats] = await Promise.all([
+			Purchase.aggregate([
+				{ $sort: { arrival_date: -1 } },
+				{
+					$group: {
+						_id: { name: "$asset_name", model: "$model_name" },
+						totalQty: { $sum: "$quantity" },
+						latestSellerId: { $first: "$seller_id" }
+					}
+				}
+			]),
+			Allocation.aggregate([
+				{ $match: { status: "allocated" } },
+				{ $group: { _id: "$asset_id", count: { $sum: 1 } } }
+			])
+		]);
 
-				// Total allocated (status: 'allocated')
-				const allocatedCount = await Allocation.countDocuments({
-					status: "allocated",
-					// Join on asset name and model by looking up hardware
-					asset_id: { $in: (await Hardware.find({ name: item.name, model: item.model }, { asset_id: 1 }).lean()).map(h => h.asset_id) }
-				});
+		const purchaseMap = {};
+		const sellerIds = new Set();
+		for (const p of purchaseStats) {
+			const key = `${p._id.name}|||${p._id.model}`;
+			purchaseMap[key] = p;
+			if (p.latestSellerId) sellerIds.add(p.latestSellerId);
+		}
 
-				const stock = totalPurchased - allocatedCount;
+		const allocatedByGroup = {};
+		for (const a of allocationStats) {
+			const key = assetKeyById[a._id];
+			if (key) {
+				allocatedByGroup[key] = (allocatedByGroup[key] || 0) + a.count;
+			}
+		}
 
-				const lastPurchase = await Purchase.findOne({ asset_name: item.name, model_name: item.model })
-					.sort({ arrival_date: -1 })
-					.lean();
+		const vendors = sellerIds.size
+			? await Vendor.find({ seller_id: { $in: [...sellerIds] } }).select("seller_id seller_name").lean()
+			: [];
+		const vendorMap = Object.fromEntries(vendors.map((v) => [v.seller_id, v]));
 
-				const vendor = lastPurchase
-					? await Vendor.findOne({ seller_id: lastPurchase.seller_id }).lean()
-					: null;
+		const enriched = Array.from(groupedItems.values()).map((item) => {
+			const key = `${item.name}|||${item.model}`;
+			const pStat = purchaseMap[key];
+			const totalPurchased = pStat ? pStat.totalQty : 0;
+			const allocatedCount = allocatedByGroup[key] || 0;
+			const stock = totalPurchased - allocatedCount;
+			const vendor = pStat && pStat.latestSellerId ? vendorMap[pStat.latestSellerId] : null;
 
-				return {
-					_id: item._id,
-					name: item.name,
-					model: item.model,
-					stock,
-					seller: vendor ? vendor.seller_name : "N/A",
-					vendor_id: vendor ? vendor.seller_id : null
-				};
-			})
-		);
+			return {
+				_id: item._id,
+				name: item.name,
+				model: item.model,
+				stock,
+				seller: vendor ? vendor.seller_name : "N/A",
+				vendor_id: vendor ? vendor.seller_id : null
+			};
+		});
 
 		// Apply filters
 		let filtered = enriched;
@@ -275,35 +296,47 @@ router.get("/export", async (req, res) => {
 			}
 		}
 
-		// Enrich with stock (sum of purchases) and vendor (latest purchase seller)
-		const enriched = await Promise.all(
-			Array.from(groupedItems.values()).map(async (item) => {
-				const purchasesAgg = await Purchase.aggregate([
-					{ $match: { asset_name: item.name, model_name: item.model } },
-					{ $group: { _id: null, totalQty: { $sum: "$quantity" } } }
-				]);
+		// Batch-aggregate purchases and vendors in 2 flat queries
+		const purchaseStats = await Purchase.aggregate([
+			{ $sort: { arrival_date: -1 } },
+			{
+				$group: {
+					_id: { name: "$asset_name", model: "$model_name" },
+					totalQty: { $sum: "$quantity" },
+					latestSellerId: { $first: "$seller_id" }
+				}
+			}
+		]);
 
-				const stock = purchasesAgg.length ? purchasesAgg[0].totalQty : 0;
+		const purchaseMap = {};
+		const sellerIds = new Set();
+		for (const p of purchaseStats) {
+			const key = `${p._id.name}|||${p._id.model}`;
+			purchaseMap[key] = p;
+			if (p.latestSellerId) sellerIds.add(p.latestSellerId);
+		}
 
-				const lastPurchase = await Purchase.findOne({ asset_name: item.name, model_name: item.model })
-					.sort({ arrival_date: -1 })
-					.lean();
+		const vendors = sellerIds.size
+			? await Vendor.find({ seller_id: { $in: [...sellerIds] } }).select("seller_id seller_name").lean()
+			: [];
+		const vendorMap = Object.fromEntries(vendors.map((v) => [v.seller_id, v]));
 
-				const vendor = lastPurchase
-					? await Vendor.findOne({ seller_id: lastPurchase.seller_id }).lean()
-					: null;
+		const enriched = Array.from(groupedItems.values()).map((item) => {
+			const key = `${item.name}|||${item.model}`;
+			const pStat = purchaseMap[key];
+			const stock = pStat ? pStat.totalQty : 0;
+			const vendor = pStat && pStat.latestSellerId ? vendorMap[pStat.latestSellerId] : null;
 
-				return {
-					_id: item._id,
-					name: item.name,
-					model: item.model,
-					stock,
-					seller: vendor ? vendor.seller_name : "N/A",
-					vendor_id: vendor ? vendor.seller_id : null,
-					status: getStatusLabel(stock)
-				};
-			})
-		);
+			return {
+				_id: item._id,
+				name: item.name,
+				model: item.model,
+				stock,
+				seller: vendor ? vendor.seller_name : "N/A",
+				vendor_id: vendor ? vendor.seller_id : null,
+				status: getStatusLabel(stock)
+			};
+		});
 
 		// Apply filters
 		let filtered = enriched;

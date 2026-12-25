@@ -32,6 +32,10 @@ const requestSchema = new mongoose.Schema({
     collection: "issuerequests"
 });
 
+requestSchema.index({ emp_id: 1, created_at: -1 });
+requestSchema.index({ created_at: -1 });
+requestSchema.index({ technician_status: 1 });
+
 module.exports = mongoose.model("issuerequests", requestSchema);
 
 
